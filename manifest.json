@@ -1,0 +1,31 @@
+{
+  "name": "我們家的拉密計分板",
+  "short_name": "拉密計分板",
+  "description": "爸爸、媽媽、駱樂、嘉嘉專屬的家庭拉密電子計分板，含 60 秒計時音效、破冰狀態、快速算分、頒獎台與離線永久保存。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FAF4E8",
+  "theme_color": "#F5ECD9",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
