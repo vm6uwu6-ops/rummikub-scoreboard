@@ -606,14 +606,20 @@
     table.score-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.88rem;
-      min-width: 460px;
+      font-size: 0.86rem;
+      table-layout: auto;
     }
 
     table.score-table th, table.score-table td {
-      padding: 9px 8px;
+      padding: 8px 4px;
       text-align: center;
       border-bottom: 1px solid #EFE5D6;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 520px) {
+      table.score-table { font-size: 0.78rem; }
+      table.score-table th, table.score-table td { padding: 7px 2px; }
     }
 
     table.score-table th {
@@ -1278,6 +1284,17 @@
     const IDB_NAME = "RummikubFamilyDB";
     const IDB_STORE = "kv";
 
+    // Pre-loaded 7 rounds from previous family session (exact zero-sum verified)
+    const INITIAL_SEED_ROUNDS = [
+      { id: "seed_r1", timestamp: "2026-12-28T16:10:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 40, le: 55, jia: 90 }, deltas: { dad: 185, mom: -40, le: -55, jia: -90 } },
+      { id: "seed_r2", timestamp: "2026-12-28T16:18:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 17, le: 25, jia: 10 }, deltas: { dad: 52,  mom: -17, le: -25, jia: -10 } },
+      { id: "seed_r3", timestamp: "2026-12-28T16:25:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 5,  le: 41, jia: 37 }, deltas: { dad: 83,  mom: -5,  le: -41, jia: -37 } },
+      { id: "seed_r4", timestamp: "2026-12-28T16:32:00.000Z", mode: "normal", winnerIds: ["mom"], remaining: { dad: 5, mom: 0,  le: 4,  jia: 34 }, deltas: { dad: -5,  mom: 43,  le: -4,  jia: -34 } },
+      { id: "seed_r5", timestamp: "2026-12-28T16:40:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 5,  le: 93, jia: 15 }, deltas: { dad: 113, mom: -5,  le: -93, jia: -15 } },
+      { id: "seed_r6", timestamp: "2026-12-28T16:46:00.000Z", mode: "normal", winnerIds: ["mom"], remaining: { dad: 20, mom: 0, le: 31, jia: 69 }, deltas: { dad: -20, mom: 120, le: -31, jia: -69 } },
+      { id: "seed_r7", timestamp: "2026-12-28T16:52:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 42, le: 26, jia: 34 }, deltas: { dad: 102, mom: -42, le: -26, jia: -34 } }
+    ];
+
     // =========================================================================
     // Persistent State (localStorage + IndexedDB dual mirror)
     // =========================================================================
@@ -1285,11 +1302,12 @@
       return {
         version: 1,
         players: DEFAULT_PLAYERS.map(p => ({ ...p })),
-        rounds: [], // { id, timestamp, mode, winnerIds, remaining: {id: num}, deltas: {id: num} }
-        archives: [], // { id, endedAt, roundCount, totals: [{id, name, score, wins}] }
+        rounds: INITIAL_SEED_ROUNDS.map(r => ({ ...r, remaining: { ...r.remaining }, deltas: { ...r.deltas }, winnerIds: [...r.winnerIds] })),
+        archives: [], // { id, endedAt, roundCount, standings }
         currentTurnIdx: 0,
         timerDuration: 60,
-        soundEnabled: true
+        soundEnabled: true,
+        seed20261228Applied: true
       };
     }
 
@@ -1360,14 +1378,18 @@
           brokenIce: Boolean(found.brokenIce)
         };
       });
+      const alreadySeeded = Boolean(raw.seed20261228Applied);
+      const rawRounds = Array.isArray(raw.rounds) ? raw.rounds : [];
+      const shouldAutoSeed = !alreadySeeded && rawRounds.length === 0 && (!Array.isArray(raw.archives) || raw.archives.length === 0);
       return {
         version: 1,
         players: mergedPlayers,
-        rounds: Array.isArray(raw.rounds) ? raw.rounds : [],
+        rounds: shouldAutoSeed ? base.rounds : rawRounds,
         archives: Array.isArray(raw.archives) ? raw.archives : [],
         currentTurnIdx: Number.isInteger(raw.currentTurnIdx) ? raw.currentTurnIdx % 4 : 0,
         timerDuration: [30, 60, 90, 120].includes(raw.timerDuration) ? raw.timerDuration : 60,
-        soundEnabled: raw.soundEnabled !== false
+        soundEnabled: raw.soundEnabled !== false,
+        seed20261228Applied: true
       };
     }
 
@@ -1715,16 +1737,16 @@
         const cells = state.players.map(p => {
           const d = r.deltas[p.id] || 0;
           const cls = d > 0 ? "cell-pos" : d < 0 ? "cell-neg" : "cell-zero";
-          const txt = d > 0 ? `+${d}` : `${d}`;
+          const isWin = (r.winnerIds || []).includes(p.id);
+          const txt = `${isWin ? "👑" : ""}${d > 0 ? "+" + d : d}`;
           return `<td class="${cls}">${txt}</td>`;
         }).join("");
 
         return `
           <tr>
             <td><strong>#${roundNo}</strong></td>
-            <td>${r.mode === "stalemate" ? "🃏 " : "👑 "}${escapeHtml(winnerNames)}</td>
             ${cells}
-            <td><button class="mini-btn" data-delete-round="${r.id}" title="刪除此局">🗑️</button></td>
+            <td><button class="mini-btn" style="padding:4px 6px;" data-delete-round="${r.id}" title="刪除此局">🗑️</button></td>
           </tr>
         `;
       }).join("");
@@ -1741,14 +1763,13 @@
             <thead>
               <tr>
                 <th>局數</th>
-                <th>本局贏家</th>
                 ${headers}
-                <th>操作</th>
+                <th>刪</th>
               </tr>
             </thead>
             <tbody>
               <tr style="background:#FFF9EE;">
-                <td colspan="2"><strong>目前總分</strong></td>
+                <td><strong>總分</strong></td>
                 ${totalCells}
                 <td></td>
               </tr>
