@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rummikub-family-v2';
+const CACHE_NAME = 'rummikub-family-v3';
 const ASSETS = [
   './',
   './index.html',
