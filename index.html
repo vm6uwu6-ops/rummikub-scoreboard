@@ -1284,15 +1284,16 @@
     const IDB_NAME = "RummikubFamilyDB";
     const IDB_STORE = "kv";
 
-    // Pre-loaded 7 rounds from previous family session (exact zero-sum verified)
+    // Pre-loaded 8 rounds from previous family session (exact zero-sum verified)
     const INITIAL_SEED_ROUNDS = [
-      { id: "seed_r1", timestamp: "2026-12-28T16:10:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 40, le: 55, jia: 90 }, deltas: { dad: 185, mom: -40, le: -55, jia: -90 } },
-      { id: "seed_r2", timestamp: "2026-12-28T16:18:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 17, le: 25, jia: 10 }, deltas: { dad: 52,  mom: -17, le: -25, jia: -10 } },
-      { id: "seed_r3", timestamp: "2026-12-28T16:25:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 5,  le: 41, jia: 37 }, deltas: { dad: 83,  mom: -5,  le: -41, jia: -37 } },
-      { id: "seed_r4", timestamp: "2026-12-28T16:32:00.000Z", mode: "normal", winnerIds: ["mom"], remaining: { dad: 5, mom: 0,  le: 4,  jia: 34 }, deltas: { dad: -5,  mom: 43,  le: -4,  jia: -34 } },
-      { id: "seed_r5", timestamp: "2026-12-28T16:40:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 5,  le: 93, jia: 15 }, deltas: { dad: 113, mom: -5,  le: -93, jia: -15 } },
-      { id: "seed_r6", timestamp: "2026-12-28T16:46:00.000Z", mode: "normal", winnerIds: ["mom"], remaining: { dad: 20, mom: 0, le: 31, jia: 69 }, deltas: { dad: -20, mom: 120, le: -31, jia: -69 } },
-      { id: "seed_r7", timestamp: "2026-12-28T16:52:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 42, le: 26, jia: 34 }, deltas: { dad: 102, mom: -42, le: -26, jia: -34 } }
+      { id: "seed_r1", timestamp: "2026-02-27T16:10:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 40, le: 55, jia: 90 }, deltas: { dad: 185, mom: -40, le: -55, jia: -90 } },
+      { id: "seed_r2", timestamp: "2026-02-27T16:18:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 17, le: 25, jia: 10 }, deltas: { dad: 52,  mom: -17, le: -25, jia: -10 } },
+      { id: "seed_r3", timestamp: "2026-02-27T16:25:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 5,  le: 41, jia: 37 }, deltas: { dad: 83,  mom: -5,  le: -41, jia: -37 } },
+      { id: "seed_r4", timestamp: "2026-02-28T16:32:00.000Z", mode: "normal", winnerIds: ["mom"], remaining: { dad: 5, mom: 0,  le: 4,  jia: 34 }, deltas: { dad: -5,  mom: 43,  le: -4,  jia: -34 } },
+      { id: "seed_r5", timestamp: "2026-02-28T16:40:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 5,  le: 93, jia: 15 }, deltas: { dad: 113, mom: -5,  le: -93, jia: -15 } },
+      { id: "seed_r6", timestamp: "2026-02-28T16:46:00.000Z", mode: "normal", winnerIds: ["mom"], remaining: { dad: 20, mom: 0, le: 31, jia: 69 }, deltas: { dad: -20, mom: 120, le: -31, jia: -69 } },
+      { id: "seed_r7", timestamp: "2026-02-28T16:52:00.000Z", mode: "normal", winnerIds: ["dad"], remaining: { dad: 0, mom: 42, le: 26, jia: 34 }, deltas: { dad: 102, mom: -42, le: -26, jia: -34 } },
+      { id: "seed_r8", timestamp: "2026-02-28T17:05:00.000Z", mode: "normal", winnerIds: ["jia"], remaining: { dad: 5, mom: 17, le: 16, jia: 0  }, deltas: { dad: -5,  mom: -17, le: -16, jia: 38  } }
     ];
 
     // =========================================================================
@@ -1307,7 +1308,8 @@
         currentTurnIdx: 0,
         timerDuration: 60,
         soundEnabled: true,
-        seed20261228Applied: true
+        seed20261228Applied: true,
+        seedR8Applied: true
       };
     }
 
@@ -1379,17 +1381,25 @@
         };
       });
       const alreadySeeded = Boolean(raw.seed20261228Applied);
-      const rawRounds = Array.isArray(raw.rounds) ? raw.rounds : [];
-      const shouldAutoSeed = !alreadySeeded && rawRounds.length === 0 && (!Array.isArray(raw.archives) || raw.archives.length === 0);
+      let finalRounds = Array.isArray(raw.rounds) ? [...raw.rounds] : [];
+      const shouldAutoSeed = !alreadySeeded && finalRounds.length === 0 && (!Array.isArray(raw.archives) || raw.archives.length === 0);
+      if (shouldAutoSeed) {
+        finalRounds = base.rounds;
+      } else if (!raw.seedR8Applied && finalRounds.some(r => r.id === "seed_r7") && !finalRounds.some(r => r.id === "seed_r8")) {
+        const r8 = base.rounds.find(r => r.id === "seed_r8");
+        const r7Idx = finalRounds.findIndex(r => r.id === "seed_r7");
+        if (r8 && r7Idx >= 0) finalRounds.splice(r7Idx + 1, 0, r8);
+      }
       return {
         version: 1,
         players: mergedPlayers,
-        rounds: shouldAutoSeed ? base.rounds : rawRounds,
+        rounds: finalRounds,
         archives: Array.isArray(raw.archives) ? raw.archives : [],
         currentTurnIdx: Number.isInteger(raw.currentTurnIdx) ? raw.currentTurnIdx % 4 : 0,
         timerDuration: [30, 60, 90, 120].includes(raw.timerDuration) ? raw.timerDuration : 60,
         soundEnabled: raw.soundEnabled !== false,
-        seed20261228Applied: true
+        seed20261228Applied: true,
+        seedR8Applied: true
       };
     }
 
